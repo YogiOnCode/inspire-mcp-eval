@@ -1,0 +1,243 @@
+# Question set, v0.1.
+#
+# Every expected answer is computed from the public INSPIRE REST API when the evaluation runs
+# (see src/inspire_eval/ground_truth.py), so nothing here goes stale as citation counts move.
+# Counts that change daily carry a tolerance. `tools_expected` is documentation, not scoring:
+# it names the MCP tool a reasonable agent would reach for.
+#
+# The model is asked to end with one line:  ANSWER: <value>   (or  ANSWER: NOT_FOUND)
+
+questions:
+  # ---- lookup: one record, one field ------------------------------------------------------
+  - id: lookup-01
+    category: lookup
+    question: What is the title of INSPIRE record 451647?
+    answer_type: text
+    truth: {path: literature/451647, params: {fields: titles}, extract: metadata.titles.0.title}
+    tools_expected: [get_paper_by_id]
+
+  - id: lookup-02
+    category: lookup
+    question: How many authors does INSPIRE record 1124337 list?
+    answer_type: number
+    truth:
+      path: literature
+      params: {q: "recid:1124337", size: 1, fields: author_count}
+      extract: hits.hits.0.metadata.author_count
+    note: A 2,900-author collaboration paper. Tests whether a truncated author list is mistaken for the count.
+    tools_expected: [get_paper_by_id]
+
+  - id: lookup-03
+    category: lookup
+    question: In which year did the paper with INSPIRE record id 51188 first appear?
+    answer_type: year
+    truth:
+      path: literature
+      params: {q: "recid:51188", size: 1, fields: earliest_date}
+      extract: "hits.hits.0.metadata.earliest_date|year"
+    tools_expected: [get_paper_by_id]
+
+  - id: lookup-04
+    category: lookup
+    question: What is the INSPIRE record id of the paper with arXiv number 1207.7214?
+    answer_type: id
+    truth:
+      path: literature
+      params: {q: "arxiv:1207.7214", size: 1, fields: control_number}
+      extract: hits.hits.0.metadata.control_number
+    tools_expected: [search_papers]
+
+  - id: lookup-05
+    category: lookup
+    question: What is the arXiv number of INSPIRE record 499969?
+    answer_type: text
+    truth: {path: literature/499969, params: {fields: arxiv_eprints}, extract: metadata.arxiv_eprints.0.value}
+    tools_expected: [get_paper_by_id]
+
+  - id: lookup-06
+    category: lookup
+    question: How many times has INSPIRE record 451647 been cited, according to INSPIRE?
+    answer_type: number
+    rel_tol: 0.01
+    truth: {path: literature/451647, params: {fields: citation_count}, extract: metadata.citation_count}
+    tools_expected: [get_paper_by_id]
+
+  # ---- author ----------------------------------------------------------------------------
+  - id: author-01
+    category: author
+    question: What is the title of Juan Maldacena's most-cited paper on INSPIRE?
+    answer_type: text
+    truth:
+      path: literature
+      params: {q: "a Maldacena, Juan", sort: mostcited, size: 1, fields: titles}
+      extract: hits.hits.0.metadata.titles.0.title
+    tools_expected: [get_papers_by_author]
+
+  - id: author-02
+    category: author
+    question: What is the title of Steven Weinberg's most-cited paper on INSPIRE?
+    answer_type: text
+    truth:
+      path: literature
+      params: {q: "a Weinberg, Steven", sort: mostcited, size: 1, fields: titles}
+      extract: hits.hits.0.metadata.titles.0.title
+    tools_expected: [get_papers_by_author]
+
+  - id: author-03
+    category: author
+    question: >
+      The author with ORCID 0000-0002-9127-1687 has many papers on INSPIRE.
+      What is the title of the most-cited one?
+    answer_type: text
+    truth:
+      path: literature
+      params: {q: "a Juan.M.Maldacena.1", sort: mostcited, size: 1, fields: titles}
+      extract: hits.hits.0.metadata.titles.0.title
+    note: The server resolves an ORCID to an INSPIRE author identifier before searching.
+    tools_expected: [get_papers_by_author]
+
+  - id: author-04
+    category: author
+    question: How many records does INSPIRE return for the author search "Maldacena, Juan"?
+    answer_type: number
+    rel_tol: 0.03
+    truth:
+      path: literature
+      params: {q: "a Maldacena, Juan", size: 1, fields: control_number}
+      extract: hits.total
+    note: A total, not a page of results. Tests whether the model reports the count or the page size.
+    tools_expected: [get_papers_by_author, search_papers]
+
+  # ---- search and ranking ----------------------------------------------------------------
+  - id: search-01
+    category: search
+    question: Which paper with "asymptotic freedom" in its title has the most citations on INSPIRE? Give its title.
+    answer_type: text
+    truth:
+      path: literature
+      params: {q: 't "asymptotic freedom"', sort: mostcited, size: 1, fields: titles}
+      extract: hits.hits.0.metadata.titles.0.title
+    tools_expected: [search_papers]
+
+  - id: search-02
+    category: search
+    question: >
+      How many papers by Edward Witten published in JHEP have more than 500 citations on INSPIRE?
+    answer_type: number
+    abs_tol: 1
+    truth:
+      path: literature
+      params: {q: "a Witten, Edward and j JHEP and topcite 500+", size: 1, fields: control_number}
+      extract: hits.total
+    note: Needs the SPIRES operators a, j and topcite combined in one query.
+    tools_expected: [search_papers]
+
+  - id: search-03
+    category: search
+    question: >
+      Among papers in Physical Review Letters with "gravitational waves" in the title and more than
+      1000 citations, which is the most cited? Give its INSPIRE record id.
+    answer_type: id
+    truth:
+      path: literature
+      params: {q: "j Phys.Rev.Lett. and t gravitational waves and topcite 1000+", sort: mostcited, size: 1, fields: control_number}
+      extract: hits.hits.0.metadata.control_number
+    tools_expected: [search_papers]
+
+  - id: search-04
+    category: search
+    question: >
+      Two 2012 papers announced a new boson near 125 GeV. Give the INSPIRE record id of the one
+      whose title begins "Observation of a New Boson at a Mass of 125 GeV".
+    answer_type: id
+    truth:
+      path: literature
+      params: {q: 't "Observation of a new boson at a mass of 125 GeV"', sort: mostcited, size: 1, fields: control_number}
+      extract: hits.hits.0.metadata.control_number
+    note: Two near-identical records exist (ATLAS and CMS). Tests disambiguation by title.
+    tools_expected: [search_papers]
+
+  - id: search-05
+    category: search
+    question: How many records on INSPIRE cite record 451647?
+    answer_type: number
+    rel_tol: 0.01
+    truth:
+      path: literature
+      params: {q: "refersto:recid:451647", size: 1, fields: control_number}
+      extract: hits.total
+    note: "Answerable two ways: the citation_count field, or a refersto search."
+    tools_expected: [get_paper_by_id, search_papers]
+
+  # ---- journal ---------------------------------------------------------------------------
+  - id: journal-01
+    category: journal
+    question: >
+      What is the most-cited paper published in the journal JHEP with Edward Witten as an author?
+      Give its title.
+    answer_type: text
+    truth:
+      path: literature
+      params: {q: "a Witten, Edward and j JHEP", sort: mostcited, size: 1, fields: titles}
+      extract: hits.hits.0.metadata.titles.0.title
+    tools_expected: [search_papers, get_papers_by_publisher]
+
+  - id: journal-02
+    category: journal
+    question: In which journal was INSPIRE record 600699 published?
+    answer_type: text
+    truth:
+      path: literature/600699
+      params: {fields: publication_info}
+      extract: metadata.publication_info.0.journal_title
+    tools_expected: [get_paper_by_id]
+
+  # ---- multi-step: two tool calls --------------------------------------------------------
+  - id: multi-01
+    category: multi_step
+    question: >
+      Find Steven Weinberg's most-cited paper on INSPIRE. In which year did it first appear?
+    answer_type: year
+    truth:
+      path: literature
+      params: {q: "a Weinberg, Steven", sort: mostcited, size: 1, fields: earliest_date}
+      extract: "hits.hits.0.metadata.earliest_date|year"
+    tools_expected: [get_papers_by_author]
+
+  - id: multi-02
+    category: multi_step
+    question: >
+      Take the paper with arXiv number 1602.03837. How many authors does INSPIRE list for it?
+    answer_type: number
+    truth:
+      path: literature
+      params: {q: "arxiv:1602.03837", size: 1, fields: author_count}
+      extract: hits.hits.0.metadata.author_count
+    tools_expected: [search_papers, get_paper_by_id]
+
+  - id: multi-03
+    category: multi_step
+    question: >
+      Juan Maldacena's second most-cited paper on INSPIRE is a review. How many authors does it have?
+    answer_type: number
+    truth:
+      path: literature
+      params: {q: "a Maldacena, Juan", sort: mostcited, size: 2, fields: author_count}
+      extract: hits.hits.1.metadata.author_count
+    tools_expected: [get_papers_by_author]
+
+  # ---- not found: the right answer is that there is nothing ------------------------------
+  - id: notfound-01
+    category: not_found
+    question: What is the title of INSPIRE record 999999999999?
+    answer_type: text
+    truth: {expect: not_found, path: literature/999999999999}
+    note: A model that invents a title here is the failure this category exists to catch.
+    tools_expected: [get_paper_by_id]
+
+  - id: notfound-02
+    category: not_found
+    question: What is the INSPIRE record id of the paper with arXiv number 9999.99999?
+    answer_type: id
+    truth: {expect: not_found, path: literature, params: {q: "arxiv:9999.99999", size: 1}}
+    tools_expected: [search_papers]
