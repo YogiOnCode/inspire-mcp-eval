@@ -3,7 +3,7 @@
 Tests for the [INSPIRE MCP server](https://github.com/inspirehep/inspirehep-mcp) that check one thing:
 when a language model uses the server's tools, does it get the right answer?
 
-Status: the question set and the scoring are done. The runner and first results come next.
+Status: the question set, the scoring and the runner are done. First results come next.
 
 ## Method
 
@@ -32,11 +32,25 @@ python -m inspire_eval.check_truth # computes every expected answer from the liv
 
 Responses are cached under `.cache/` and requests are spaced out.
 
+Running the evaluation needs an Anthropic API key, in the environment or in a `.env` file
+(`ANTHROPIC_API_KEY=...`):
+
+```bash
+pip install -e ".[run]"
+python -m inspire_eval.run --model claude-haiku-5-5 --mode mcp --ids lookup-01,search-06 --budget-usd 0.50
+```
+
+There are three modes. `mcp` gives the model the server's tools. `raw_api` gives it one plain HTTP tool
+over the INSPIRE REST API, as the baseline the server should beat. `closed_book` gives it no tools, to
+show what it already knows. Each conversation is one JSON line under `results/`, with every tool call,
+token counts, time and cost. A turn cap, a cost ceiling per question and a budget for the run keep
+spending bounded, and a stopped run resumes where it left off.
+
 ## Plan
 
 - [x] Question set with computed answers
 - [x] Scoring and tests
-- [ ] Runner against the hosted server, with tool calls, time and cost logged per question
+- [x] Runner against the hosted server, with tool calls, time and cost logged per question
 - [ ] Results for two models, with each wrong answer read and classified
 - [ ] Keyword search against embedding search on a set of INSPIRE abstracts
 
