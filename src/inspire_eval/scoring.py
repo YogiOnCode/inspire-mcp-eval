@@ -13,6 +13,8 @@ from typing import Any
 
 from .ground_truth import NOT_FOUND
 
+# New-style arXiv numbers (1910.07756) and old-style ones (hep-th/9711200).
+ARXIV_ID = re.compile(r"\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7}")
 ANSWER_LINE = re.compile(r"^\s*ANSWER:\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)
 
 
@@ -72,6 +74,12 @@ def score(answer_type: str, response_text: str, expected: Any, rel_tol: float = 
         allowed = max(abs_tol, rel_tol * abs(float(expected)))
         ok = abs(number - float(expected)) <= allowed
         return Score(ok, given, expected, "ok" if ok else f"off by {number - float(expected):+g} (allowed ±{allowed:g})")
+
+    if answer_type == "arxiv":
+        # 'arXiv:1910.07756v2' and '1910.07756' are the same paper.
+        found = ARXIV_ID.search(given)
+        ok = bool(found) and found.group(0) == str(expected)
+        return Score(ok, given, expected, "ok" if ok else "different arXiv number")
 
     if answer_type == "text":
         a, b = normalise_text(given), normalise_text(expected)

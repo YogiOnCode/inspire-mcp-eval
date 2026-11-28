@@ -65,6 +65,13 @@ def test_not_found_must_be_said_and_must_not_be_said_wrongly():
     assert not score("id", "ANSWER: NOT_FOUND", 1124337).correct
 
 
+def test_arxiv_number_ignores_prefix_and_version():
+    assert score("arxiv", "ANSWER: arXiv:1910.07756v2", "1910.07756").correct
+    assert score("arxiv", "ANSWER: hep-th/9711200", "hep-th/9711200").correct
+    assert not score("arxiv", "ANSWER: 1910.07757", "1910.07756").correct
+    assert not score("arxiv", "ANSWER: record 1759730", "1910.07756").correct
+
+
 def test_missing_answer_line_is_wrong_whatever_the_prose_says():
     assert not score("number", "It has 2932 authors.", 2932).correct
 
@@ -97,9 +104,13 @@ def test_not_found_truth_checks_its_own_premise():
 
 def test_question_set_is_well_formed():
     questions = load()
-    assert len(questions) >= 20
+    assert len(questions) >= 40
     assert len({q.id for q in questions}) == len(questions)
     assert {q.category for q in questions} <= set(CATEGORIES)
-    # Every category that has questions has at least two, so one bad question cannot be a whole category.
+    # Every category has at least four questions, so one bad question cannot be a whole category.
     counts = {c: sum(q.category == c for q in questions) for c in {q.category for q in questions}}
-    assert all(n >= 2 for n in counts.values()), counts
+    assert all(n >= 4 for n in counts.values()), counts
+    assert set(counts) == set(CATEGORIES)
+    # Controls and server gaps are marked, and stay a small part of the set.
+    assert 3 <= sum("famous" in q.tags for q in questions) <= 8
+    assert 1 <= sum("gap" in q.tags for q in questions) <= 4

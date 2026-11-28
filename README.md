@@ -7,8 +7,11 @@ Status: the question set and the scoring are done. The runner and first results 
 
 ## Method
 
-1. Questions are in [`questions/questions.yaml`](questions/questions.yaml). Each one carries the INSPIRE
-   REST query that produces its expected answer, so nothing goes stale as citation counts move.
+1. The 42 questions are in [`questions/questions.yaml`](questions/questions.yaml). Each one carries the
+   INSPIRE REST query that produces its expected answer, so nothing goes stale as citation counts move.
+   Most are about little-known records, so a model cannot answer from memory. A few well-known ones are
+   kept as controls and tagged `famous`. Questions the server cannot answer, because its output leaves
+   the field out, are tagged `gap`.
 2. The model may only use the MCP server, and ends its reply with `ANSWER: <value>` or
    `ANSWER: NOT_FOUND`.
 3. Scoring is plain code: exact match for ids and years, a tolerance for counts, normalised text for
