@@ -8,7 +8,8 @@ from pathlib import Path
 import yaml
 
 CATEGORIES = ("lookup", "author", "search", "recency", "journal", "multi_step", "not_found")
-ANSWER_TYPES = ("text", "number", "year", "id")
+ANSWER_TYPES = ("text", "number", "year", "id", "arxiv")
+TAGS = ("famous", "gap")
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "questions" / "questions.yaml"
 
 
@@ -23,6 +24,7 @@ class Question:
     abs_tol: float = 0.0
     note: str = ""
     tools_expected: tuple[str, ...] = field(default_factory=tuple)
+    tags: tuple[str, ...] = field(default_factory=tuple)
 
 
 def load(path: str | Path = DEFAULT_PATH) -> list[Question]:
@@ -40,6 +42,7 @@ def load(path: str | Path = DEFAULT_PATH) -> list[Question]:
             abs_tol=float(item.get("abs_tol", 0.0)),
             note=item.get("note", ""),
             tools_expected=tuple(item.get("tools_expected", ())),
+            tags=tuple(item.get("tags", ())),
         )
         if q.id in seen:
             raise ValueError(f"duplicate question id {q.id}")
@@ -47,6 +50,8 @@ def load(path: str | Path = DEFAULT_PATH) -> list[Question]:
             raise ValueError(f"{q.id}: unknown category {q.category}")
         if q.answer_type not in ANSWER_TYPES:
             raise ValueError(f"{q.id}: unknown answer_type {q.answer_type}")
+        if not set(q.tags) <= set(TAGS):
+            raise ValueError(f"{q.id}: unknown tag in {q.tags}")
         if "expect" not in q.truth and not {"path", "extract"} <= q.truth.keys():
             raise ValueError(f"{q.id}: truth needs path and extract, or expect")
         seen.add(q.id)
