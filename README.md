@@ -1,1 +1,1 @@
-# inpsire-mcp-eval
+# inspire-mcp-eval
