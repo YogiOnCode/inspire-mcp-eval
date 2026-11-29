@@ -1,4 +1,4 @@
-# Question set, v0.2.
+# Question set, v0.4.
 #
 # Every expected answer is computed from the public INSPIRE REST API when the evaluation runs
 # (see src/inspire_eval/ground_truth.py), so nothing here goes stale as citation counts move.
@@ -9,6 +9,9 @@
 #   famous  the answer is well known. Kept as a control: the no-tools baseline should get these.
 #   gap     INSPIRE holds the answer, but the server's output does not include it.
 #           A wrong answer here points at the server, not the model.
+#
+# Counting questions ask for the total INSPIRE's search reports. Its title search also matches
+# records whose displayed title lacks the word, so a count made by reading titles can differ.
 #
 # `tools_expected` is documentation, not scoring.
 # The model is asked to end with one line:  ANSWER: <value>   (or  ANSWER: NOT_FOUND)
@@ -221,7 +224,9 @@ questions:
 
   - id: search-06
     category: search
-    question: How many papers with "haloscope" in the title first appeared in 2024, according to INSPIRE?
+    question: >
+      Using INSPIRE's search, how many records have "haloscope" in the title and an earliest date in 2024?
+      Give the total the search reports.
     answer_type: number
     abs_tol: 1
     truth:
@@ -233,7 +238,8 @@ questions:
   - id: search-07
     category: search
     question: >
-      How many papers with "glueball" in the title, dated 2015 to 2019, were published in Physical Review D?
+      Using INSPIRE's search, how many records have "glueball" in the title, an earliest date from 2015 to
+      2019, and Physical Review D as the journal? Give the total the search reports.
     answer_type: number
     abs_tol: 1
     truth:
@@ -246,7 +252,8 @@ questions:
   - id: search-08
     category: search
     question: >
-      How many papers dated 2019 with "sterile neutrino" in the title have at least 100 citations on INSPIRE?
+      Using INSPIRE's search, how many records have "sterile neutrino" in the title, an earliest date in
+      2019, and at least 100 citations? Give the total the search reports.
     answer_type: number
     abs_tol: 1
     truth:
@@ -257,7 +264,9 @@ questions:
 
   - id: search-09
     category: search
-    question: How many INSPIRE records appear in the reference list of record 1676842?
+    question: >
+      Using INSPIRE's search, how many distinct INSPIRE records does record 1676842 cite?
+      Give the total the search reports.
     answer_type: number
     abs_tol: 1
     truth:
@@ -292,7 +301,9 @@ questions:
 
   - id: recency-03
     category: recency
-    question: How many papers with "haloscope" in the title are dated 2026 on INSPIRE so far?
+    question: >
+      Using INSPIRE's search, how many records have "haloscope" in the title and an earliest date in 2026
+      so far? Give the total the search reports.
     answer_type: number
     abs_tol: 2
     truth:
@@ -304,7 +315,8 @@ questions:
   - id: recency-04
     category: recency
     question: >
-      How many papers dated 2026 does INSPIRE hold for the author with the INSPIRE identifier O.Gould.3?
+      Using INSPIRE's search, how many records with an earliest date in 2026 does the author with the
+      INSPIRE identifier O.Gould.3 have? Give the total the search reports.
     answer_type: number
     truth:
       path: literature
@@ -363,7 +375,8 @@ questions:
   - id: journal-04
     category: journal
     question: >
-      How many papers dated 2019 with "double beta" in the title were published in Physical Review C?
+      Using INSPIRE's search, how many records have "double beta" in the title, an earliest date in 2019,
+      and Physical Review C as the journal? Give the total the search reports.
     answer_type: number
     abs_tol: 1
     truth:
@@ -398,14 +411,15 @@ questions:
   - id: multi-03
     category: multi_step
     question: >
-      Juan Maldacena's second most-cited paper on INSPIRE is a review. How many authors does it have?
+      Find the most-cited paper of the author with ORCID 0000-0002-7862-1646.
+      How many authors does INSPIRE list for it?
     answer_type: number
     tags: [gap]
     truth:
       path: literature
-      params: {q: "a Maldacena, Juan", sort: mostcited, size: 2, fields: author_count}
-      extract: hits.hits.1.metadata.author_count
-    note: Five authors. The server returns three names and "et al.".
+      params: {q: "a J.Leutgeb.1", sort: mostcited, size: 1, fields: author_count}
+      extract: hits.hits.0.metadata.author_count
+    note: A paper with a few hundred authors. The server returns three names and "et al.".
     tools_expected: [get_papers_by_author]
 
   - id: multi-04
@@ -442,6 +456,136 @@ questions:
       params: {q: "refersto:recid:1676842", sort: mostcited, size: 1, fields: control_number}
       extract: hits.hits.0.metadata.control_number
     tools_expected: [search_papers]
+
+  # ---- multi-step, harder: a lookup first, then a search that combines two conditions ------
+  - id: multi-07
+    category: multi_step
+    question: >
+      Take the paper with arXiv number 1911.02446. Using INSPIRE's search, how many of the records
+      that cite it have at least 20 citations themselves? Give the total the search reports.
+    answer_type: number
+    abs_tol: 1
+    truth:
+      path: literature
+      params: {q: "refersto:recid:1763285 and topcite 20+", size: 1, fields: control_number}
+      extract: hits.total
+    tools_expected: [search_papers]
+
+  - id: multi-08
+    category: multi_step
+    question: >
+      Take the paper with arXiv number 1911.02446. Using INSPIRE's search, how many of the records
+      that cite it were published in Phys.Rev.D? Give the total the search reports.
+    answer_type: number
+    abs_tol: 1
+    truth:
+      path: literature
+      params: {q: "refersto:recid:1763285 and j Phys.Rev.D", size: 1, fields: control_number}
+      extract: hits.total
+    tools_expected: [search_papers]
+
+  - id: multi-09
+    category: multi_step
+    question: >
+      Among the records that the paper with arXiv number 1911.02446 cites, which has the most
+      citations? Give its INSPIRE record id.
+    answer_type: id
+    truth:
+      path: literature
+      params: {q: "citedby:recid:1763285", sort: mostcited, size: 1, fields: control_number}
+      extract: hits.hits.0.metadata.control_number
+    tools_expected: [search_papers]
+
+  - id: multi-10
+    category: multi_step
+    question: >
+      Among the records that INSPIRE record 1676842 cites, which has the second-highest citation
+      count? Give its INSPIRE record id.
+    answer_type: id
+    truth:
+      path: literature
+      params: {q: "citedby:recid:1676842", sort: mostcited, size: 2, fields: control_number}
+      extract: hits.hits.1.metadata.control_number
+    tools_expected: [search_papers]
+
+  - id: multi-11
+    category: multi_step
+    question: >
+      Using INSPIRE's search, how many papers by the author with ORCID 0000-0002-7862-1646 have at
+      least 50 citations? Give the total the search reports.
+    answer_type: number
+    abs_tol: 1
+    truth:
+      path: literature
+      params: {q: "a J.Leutgeb.1 and topcite 50+", size: 1, fields: control_number}
+      extract: hits.total
+    tools_expected: [get_papers_by_author, search_papers]
+
+  - id: multi-12
+    category: multi_step
+    question: >
+      Using INSPIRE's search, how many papers by the author with ORCID 0000-0002-7862-1646 were
+      published in Phys.Rev.D? Give the total the search reports.
+    answer_type: number
+    abs_tol: 1
+    truth:
+      path: literature
+      params: {q: "a J.Leutgeb.1 and j Phys.Rev.D", size: 1, fields: control_number}
+      extract: hits.total
+    tools_expected: [get_papers_by_author, search_papers]
+
+  - id: multi-13
+    category: multi_step
+    question: >
+      The author with ORCID 0000-0001-6867-5096 has several hundred papers with the CMS
+      collaboration. Using INSPIRE's search, how many of this author's papers are not CMS
+      collaboration papers? Give the total the search reports.
+    answer_type: number
+    abs_tol: 1
+    truth:
+      path: literature
+      params: {q: "a E.Petrakou.1 and not cn CMS", size: 1, fields: control_number}
+      extract: hits.total
+    note: Five among more than 500, so reading the list page by page is not practical.
+    tools_expected: [get_papers_by_author, search_papers]
+
+  - id: multi-14
+    category: multi_step
+    question: >
+      Using INSPIRE's search, how many papers by the author with ORCID 0000-0001-6867-5096 first
+      appeared in 2015? Give the total the search reports.
+    answer_type: number
+    abs_tol: 1
+    truth:
+      path: literature
+      params: {q: "a E.Petrakou.1 and de 2015", size: 1, fields: control_number}
+      extract: hits.total
+    tools_expected: [get_papers_by_author, search_papers]
+
+  - id: multi-15
+    category: multi_step
+    question: >
+      Find the third most-cited paper of the author with ORCID 0000-0002-7862-1646.
+      How many authors does INSPIRE list for it?
+    answer_type: number
+    truth:
+      path: literature
+      params: {q: "a J.Leutgeb.1", sort: mostcited, size: 3, fields: author_count}
+      extract: hits.hits.2.metadata.author_count
+    note: Three authors, so the server's list is complete. The answerable twin of multi-03.
+    tools_expected: [get_papers_by_author]
+
+  - id: multi-16
+    category: multi_step
+    question: How many pages does INSPIRE record 1763285 have, according to INSPIRE?
+    answer_type: number
+    tags: [gap]
+    truth:
+      path: literature
+      params: {q: "recid:1763285", size: 1, fields: number_of_pages}
+      extract: hits.hits.0.metadata.number_of_pages
+    note: INSPIRE holds the page count. The server's output has no such field.
+    tools_expected: [get_paper_by_id]
 
   # ---- not found: the right answer is that there is nothing ------------------------------
   - id: notfound-01
